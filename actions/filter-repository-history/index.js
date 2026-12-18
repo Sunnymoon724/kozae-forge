@@ -3,7 +3,7 @@ const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 
 function readList(root, file) {
-  if (!file) return [];
+  if (!file?.trim() || path.isAbsolute(file)) throw new Error('Provide a repository-relative mirror-file');
   const full = fs.realpathSync(path.resolve(root, file));
   const relative = path.relative(fs.realpathSync(root), full);
   if (path.isAbsolute(relative) || relative.split(path.sep)[0] === '..') {
@@ -27,17 +27,20 @@ function pattern(value) {
   });
 }
 
-function pathFilter(root, includeFile, excludeFile) {
-  if (!includeFile && !excludeFile) throw new Error('Provide an include-file or exclude-file');
-  const include = readList(root, includeFile);
-  if (includeFile && !include.length) throw new Error('Empty include-file');
-  const exclude = ['.github/workflows', 'destination-repo', ...readList(root, excludeFile)];
-  const match = paths => '(?:' + paths.map(pattern).join('|') + ')(?:/|$)';
-  return '^(?!' + match(exclude) + ')' + (include.length ? match(include) : '');
+function pathFilter(root, mirrorFile) {
+  const paths = readList(root, mirrorFile);
+  if (!paths.length) return null;
+  const match = list => '(?:' + list.map(pattern).join('|') + ')(?:/|$)';
+  const reserved = match(['.github/workflows', 'destination-repo']);
+  return '^(?!' + reserved + ')' + match(paths);
 }
 
-function filterHistory(root, temp, includeFile, excludeFile, tool) {
-  const regex = pathFilter(root, includeFile, excludeFile);
+function filterHistory(root, temp, mirrorFile, tool) {
+  const regex = pathFilter(root, mirrorFile);
+  if (!regex) {
+    console.log('No paths selected in mirror-file. Skipping mirror.');
+    return {directory: '', hasHistory: false};
+  }
   const work = fs.mkdtempSync(path.join(temp, 'forge-mirror-'));
   const directory = path.join(work, 'mirror.git');
   const run = (exe, args, cwd = work) => execFileSync(exe, args, {cwd, stdio: 'inherit'});
@@ -61,7 +64,7 @@ function filterHistory(root, temp, includeFile, excludeFile, tool) {
 if (require.main === module) {
   const env = process.env;
   const {directory, hasHistory} = filterHistory(env.GITHUB_WORKSPACE, env.RUNNER_TEMP,
-    env['INPUT_INCLUDE-FILE'], env['INPUT_EXCLUDE-FILE']);
+    env['INPUT_MIRROR-FILE']);
   fs.appendFileSync(env.GITHUB_OUTPUT, 'directory=' + directory + '\nhas-history=' + hasHistory + '\n');
 }
 

@@ -6,10 +6,9 @@ Build a filtered copy of the full local `main` history under `RUNNER_TEMP`. The 
 
 | Input | Required | Default | Description |
 |---|---:|---|---|
-| `include-file` | No | All paths | Root-relative path to a nonempty list of files and directories to keep |
-| `exclude-file` | No | Built-in exclusions | Root-relative path to a list of additional exclusions |
+| `mirror-file` | Yes | - | Repository-relative file listing the only paths to mirror |
 
-Supply at least one file. See [path rules and migration](../../Workflows/MirrorRepository/mirror-repository.en.md). Empty commits and redundant merges are pruned. Commit IDs can change and original signatures are lost.
+An empty or comment-only list returns `has-history: false` and an empty directory output. A missing file fails the action. See [path rules and migration](../../Workflows/MirrorRepository/mirror-repository.en.md). Empty commits and redundant merges are pruned. Commit IDs can change and original signatures are lost.
 
 ## Outputs
 
@@ -32,8 +31,7 @@ Supply at least one file. See [path rules and migration](../../Workflows/MirrorR
 - uses: Sunnymoon724/kozae-forge/actions/filter-repository-history@main
   id: history
   with:
-    include-file: .github/mirror-include.list
-    exclude-file: .github/mirror-exclude.list
+    mirror-file: .github/mirror.list
 ```
 
 ## Output example

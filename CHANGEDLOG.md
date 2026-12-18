@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.9
+
+- Replace the mirror workflow and history filter inputs `include-file` and `exclude-file` with one required `mirror-file`. Only listed paths are mirrored. Empty lists skip publishing.
+
 ## 0.7.8
 
 - Mirror filtered main history with original commit metadata and historical LFS objects. Skip empty commits and reject divergent destinations. Existing snapshot destinations may need migration.

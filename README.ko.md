@@ -16,7 +16,7 @@ KoZae 프로젝트에서 재사용할 수 있는 GitHub Actions와 Workflow 모�
     - [문서 정제](Documents/Workflows/RefineDocuments/refine-documents.ko.md)
     - [Notion 페이지 게시](Documents/Workflows/PublishNotionPage/publish-notion-page.ko.md)
   - 저장소·이슈 자동화
-    - [선택한 경로의 커밋 이력을 유지하는 저장소 미러링](Documents/Workflows/MirrorRepository/mirror-repository.ko.md)
+    - [`mirror-file`에 적은 경로의 커밋 이력 미러링](Documents/Workflows/MirrorRepository/mirror-repository.ko.md)
     - [브랜치 병합](Documents/Workflows/MergeBranches/merge-branches.ko.md)
     - [브랜치 자동 병합 및 충돌 시 Pull Request 생성](Documents/Workflows/CreateAndMergePullRequest/create-and-merge-pull-request.ko.md) (병합·PR·알림 Action 조합)
     - [이슈 미러링](Documents/Workflows/MirrorIssues/mirror-issues.ko.md)
@@ -40,7 +40,7 @@ KoZae 프로젝트에서 재사용할 수 있는 GitHub Actions와 Workflow 모�
     - [날짜 범위 계산](Documents/Actions/CalculateDateRange/calculate-date-range.ko.md)
     - [커밋 로그 날짜 결정](Documents/Actions/ResolveCommitLogDates/resolve-commit-log-dates.ko.md)
     - [날짜별 커밋 수집](Documents/Actions/CollectDatedCommits/collect-dated-commits.ko.md)
-    - [저장소 이력 필터링](Documents/Actions/FilterRepositoryHistory/filter-repository-history.ko.md)
+    - [`mirror-file`로 저장소 이력 필터링](Documents/Actions/FilterRepositoryHistory/filter-repository-history.ko.md)
     - [대상 저장소 Clone](Documents/Actions/CloneDestinationRepository/clone-destination-repository.ko.md)
     - [Git LFS 원격 구성](Documents/Actions/ConfigureLfsRemote/configure-lfs-remote.ko.md)
     - [Git diff 수집](Documents/Actions/CollectGitDiff/collect-git-diff.ko.md)

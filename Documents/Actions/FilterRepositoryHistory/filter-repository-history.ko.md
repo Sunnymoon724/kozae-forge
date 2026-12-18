@@ -6,10 +6,9 @@
 
 | 입력값 | 필수 | 기본값 | 설명 |
 |---|---:|---|---|
-| `include-file` | 아니오 | 모든 경로 | 유지할 파일과 폴더를 한 줄 이상 작성한 목록의 저장소 기준 경로 |
-| `exclude-file` | 아니오 | 기본 제외 경로 | 추가로 제외할 경로 목록의 저장소 기준 경로 |
+| `mirror-file` | 예 | - | 미러링할 경로만 적은 목록 파일의 저장소 기준 경로 |
 
-목록 파일을 하나 이상 지정합니다. [경로 규칙과 이전 방법](../../Workflows/MirrorRepository/mirror-repository.ko.md)을 확인하세요. 빈 커밋과 불필요해진 병합 커밋은 제거됩니다. 커밋 ID는 달라질 수 있고 서명은 제거됩니다.
+목록이 비어 있거나 주석만 있으면 `has-history`는 `false`이고 `directory`는 빈 문자열입니다. 목록 파일이 없으면 작업이 실패합니다. [경로 규칙과 이전 방법](../../Workflows/MirrorRepository/mirror-repository.ko.md)을 확인하세요. 빈 커밋과 불필요해진 병합 커밋은 제거됩니다. 커밋 ID는 달라질 수 있고 서명은 제거됩니다.
 
 ## 출력값
 
@@ -32,8 +31,7 @@
 - uses: Sunnymoon724/kozae-forge/actions/filter-repository-history@main
   id: history
   with:
-    include-file: .github/mirror-include.list
-    exclude-file: .github/mirror-exclude.list
+    mirror-file: .github/mirror.list
 ```
 
 ## 출력 예시

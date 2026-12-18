@@ -1,17 +1,12 @@
 name: Filter repository history
 description: Build a temporary bare main branch containing only the selected paths and their history
 inputs:
-  include-file:
-    description: Repository-relative list of paths to keep
-    required: false
-    default: ''
-  exclude-file:
-    description: Repository-relative list of paths to omit
-    required: false
-    default: ''
+  mirror-file:
+    description: Repository-relative file listing the only paths to mirror
+    required: true
 outputs:
   directory:
-    description: Absolute path of the filtered bare repository
+    description: Absolute path of the filtered bare repository, empty for an empty list
   has-history:
     description: Whether any commits remain on main
 runs:

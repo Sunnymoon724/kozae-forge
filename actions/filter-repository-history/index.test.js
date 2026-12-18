@@ -30,36 +30,46 @@ function fixture(t) {
     src('add', '-A');
     src('commit', '--allow-empty', '-qm', message);
   }
-  function filter(include = 'include', exclude = 'exclude') {
-    const result = filterHistory(root, temp, include, exclude, process.env.FORGE_FILTER_REPO);
+  function filter(file = 'mirror.list') {
+    const result = filterHistory(root, temp, file, process.env.FORGE_FILTER_REPO);
     return {...result, run: (...args) => git(result.directory, ...args)};
   }
-  write('include', '# selected paths\nGame/\n자료/\n');
-  write('exclude', 'Game/Private/\nGame/**/*.key\n');
+  write('mirror.list', '# selected paths\nGame/\n자료/\n');
   return {root, temp, src, git, write, commit, filter};
 }
 
-test('path lists support legacy excludes, prefix boundaries and fail closed on invalid inputs', t => {
+test('mirror-file selects only listed files, folders and matching paths', t => {
   const {root, write} = fixture(t);
-  const allowed = new RegExp(pathFilter(root, '', 'exclude'));
-  assert.ok(allowed.test('Game/PrivateOther/test'));
-  for (const name of ['Game/Private/file', 'Game/a.key', 'Game/sub/a.key', '.github/workflows/ci.yml']) {
-    assert.ok(!allowed.test(name));
+  write('paths', '# rules\r\nGame/Source/\r\nGame/Game.uproject\r\nDocs/**/*.md\r\n.github/\r\n');
+  const allowed = new RegExp(pathFilter(root, 'paths'));
+  for (const name of ['Game/Source/a.cpp', 'Game/Game.uproject', 'Docs/a.md', 'Docs/sub/a.md']) {
+    assert.ok(allowed.test(name), name);
   }
-  write('empty', '# empty');
-  assert.throws(() => pathFilter(root, 'empty', ''), /Empty/);
-  assert.throws(() => pathFilter(root, 'missing', ''), /ENOENT/);
-  assert.throws(() => pathFilter(root, '', ''), /Provide/);
+  for (const name of ['Game/SourceOther/file', 'Game/Content/file', 'Game/GameXuproject', 'Docs/a.txt', '.github/workflows/ci.yml']) {
+    assert.ok(!allowed.test(name), name);
+  }
+});
+
+test('empty lists skip publishing and missing or invalid lists cannot select all files', t => {
+  const {root, write, filter} = fixture(t);
+  for (const content of ['', '  # no active paths\r\n \r\n']) {
+    write('mirror.list', content);
+    assert.equal(filter().hasHistory, false);
+  }
+  assert.throws(() => pathFilter(root, 'missing'), /ENOENT/);
+  assert.throws(() => pathFilter(root, ''), /mirror-file/);
+  write('mirror.list', '../outside');
+  assert.throws(() => pathFilter(root, 'mirror.list'), /Invalid mirror path/);
 });
 
 test('preserve individual commits, metadata and deletions, pruning empty commits on every run', t => {
   const {src, write, commit, filter, root} = fixture(t);
-  write('Game/Private/token', 'excluded');
+  write('Private/token', 'excluded');
   write('GameBackup/notes', 'excluded');
   commit('private only');
   assert.equal(filter().hasHistory, false);
   write('Game/file', 'one');
-  write('Game/a.key', 'excluded');
+  write('Other/a.key', 'excluded');
   write('자료/표', '한글');
   commit('first abcdef123456\n\nbody');
   const meta = '%an %ae %ai %cn %ce %ci %B';
@@ -85,7 +95,7 @@ test('preserve individual commits, metadata and deletions, pruning empty commits
   const next = filter();
   assert.equal(next.run('rev-parse', 'main^'), tip);
   assert.equal(next.run('log', '-1', '--format=%s'), 'remove');
-  assert.ok(fs.existsSync(path.join(root, 'Game/Private/token')));
+  assert.ok(fs.existsSync(path.join(root, 'Private/token')));
 });
 
 test('a merge with only excluded changes disappears, while relevant branch history survives', t => {
