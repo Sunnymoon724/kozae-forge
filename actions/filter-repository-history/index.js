@@ -28,11 +28,18 @@ function pattern(value) {
 }
 
 function pathFilter(root, mirrorFile) {
-  const paths = readList(root, mirrorFile);
-  if (!paths.length) return null;
+  const included = [];
+  const excluded = ['.github/workflows', 'destination-repo'];
+  for (const rule of readList(root, mirrorFile)) {
+    if (rule.startsWith('!')) excluded.push(rule.slice(1).trim());
+    else included.push(rule);
+  }
+
+  // Exclusions take precedence over every inclusion, regardless of line order.
   const match = list => '(?:' + list.map(pattern).join('|') + ')(?:/|$)';
-  const reserved = match(['.github/workflows', 'destination-repo']);
-  return '^(?!' + reserved + ')' + match(paths);
+  const blocked = match(excluded);
+  if (!included.length) return null;
+  return '^(?!' + blocked + ')' + match(included);
 }
 
 function filterHistory(root, temp, mirrorFile, tool) {

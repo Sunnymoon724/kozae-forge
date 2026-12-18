@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.10
+
+- Support `!` exclusions in `mirror-file` across all mirrored commits. Exclusions override inclusions in any order. Lists with only exclusions skip publishing.
+
 ## 0.7.9
 
 - Replace the mirror workflow and history filter inputs `include-file` and `exclude-file` with one required `mirror-file`. Only listed paths are mirrored. Empty lists skip publishing.

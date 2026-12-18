@@ -6,9 +6,9 @@
 
 | 입력값 | 필수 | 기본값 | 설명 |
 |---|---:|---|---|
-| `mirror-file` | 예 | - | 미러링할 경로만 적은 목록 파일의 저장소 기준 경로 |
+| `mirror-file` | 예 | - | 포함할 경로와 `!` 제외 규칙을 적은 목록 파일의 저장소 기준 경로 |
 
-목록이 비어 있거나 주석만 있으면 `has-history`는 `false`이고 `directory`는 빈 문자열입니다. 목록 파일이 없으면 작업이 실패합니다. [경로 규칙과 이전 방법](../../Workflows/MirrorRepository/mirror-repository.ko.md)을 확인하세요. 빈 커밋과 불필요해진 병합 커밋은 제거됩니다. 커밋 ID는 달라질 수 있고 서명은 제거됩니다.
+예를 들어 `Game/`과 `!Game/Content/`를 한 줄씩 적습니다. 전체 이력에서 줄 순서와 관계없이 제외 규칙이 우선합니다. 포함 경로가 없으면 `has-history`는 `false`이고 `directory`는 빈 문자열입니다. 목록 파일이 없으면 작업이 실패합니다. [경로 규칙과 이전 방법](../../Workflows/MirrorRepository/mirror-repository.ko.md)을 확인하세요. 빈 커밋과 불필요해진 병합 커밋은 제거됩니다. 커밋 ID는 달라질 수 있고 서명은 제거됩니다.
 
 ## 출력값
 

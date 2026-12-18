@@ -6,9 +6,9 @@ Build a filtered copy of the full local `main` history under `RUNNER_TEMP`. The 
 
 | Input | Required | Default | Description |
 |---|---:|---|---|
-| `mirror-file` | Yes | - | Repository-relative file listing the only paths to mirror |
+| `mirror-file` | Yes | - | Repository-relative file containing paths to include and `!` rules to exclude |
 
-An empty or comment-only list returns `has-history: false` and an empty directory output. A missing file fails the action. See [path rules and migration](../../Workflows/MirrorRepository/mirror-repository.en.md). Empty commits and redundant merges are pruned. Commit IDs can change and original signatures are lost.
+For example, add `Game/` and `!Game/Content/` on separate lines. Exclusions take precedence over inclusions across the entire history. A list without inclusions returns `has-history: false` and an empty directory output. A missing file fails the action. See [path rules and migration](../../Workflows/MirrorRepository/mirror-repository.en.md). Empty commits and redundant merges are pruned. Commit IDs can change and original signatures are lost.
 
 ## Outputs
 

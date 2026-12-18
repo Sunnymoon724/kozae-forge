@@ -23,18 +23,18 @@ In the source repository, open Settings → Secrets and variables → Actions an
 |---|---:|---|---|
 | `runner` | No | `ubuntu-latest` | Runner with Git, Git LFS, Node.js, Python setup support and access to PyPI |
 | `destination-repository` | Yes | - | Another GitHub repository in OWNER/NAME format |
-| `mirror-file` | Yes | - | Repository-relative path to the single list of files and directories to mirror |
+| `mirror-file` | Yes | - | Repository-relative file containing paths to include and `!` rules to exclude |
 
-Only listed paths are mirrored. Replace previous path inputs with `mirror-file`. For a partial directory, list just the subdirectories and files you want. Review the resulting paths before switching.
+List the paths to mirror. Prefix a path with `!` to omit it from every commit. For example, `Game/` and `!Game/Content/` keep the project without its Content subtree. Exclusions take precedence regardless of line order. Commits that only change excluded paths are dropped.
 
-Write one repository-relative path per line. Empty lines and lines starting with `#` are ignored. An empty list skips publishing. A missing file fails the job. Directories include descendants. `*` matches within one path component and `**` can span directories. The reserved paths `.github/workflows/` and `destination-repo/` are always omitted. Include `.gitattributes` when using LFS.
+Write one repository-relative path per line. Empty lines and lines starting with `#` are ignored. Without an inclusion, publishing is skipped even if exclusions are present. A bare `!` is invalid. A missing file fails the job. Directories include descendants. `*` matches within one path component and `**` can span directories. The reserved paths `.github/workflows/` and `destination-repo/` are always omitted. Include `.gitattributes` when using LFS.
 
 Example `.github/mirror.list`
 
 ```text
-Game/Source/
-Game/Config/
-Game/Game.uproject
+Game/
+!Game/Content/
+!Game/**/*.local
 Documents/Protos/
 .gitattributes
 .gitignore

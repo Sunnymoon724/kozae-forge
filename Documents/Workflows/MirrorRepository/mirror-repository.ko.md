@@ -23,18 +23,18 @@
 |---|---:|---|---|
 | `runner` | 아니오 | `ubuntu-latest` | Git, Git LFS, Node.js, Python 설치 지원 및 PyPI 접근이 가능한 러너 |
 | `destination-repository` | 예 | - | OWNER/NAME 형식의 다른 GitHub 저장소 |
-| `mirror-file` | 예 | - | 미러링할 파일과 폴더를 적은 목록 파일의 저장소 기준 경로 |
+| `mirror-file` | 예 | - | 포함할 경로와 `!` 제외 규칙을 적은 목록 파일의 저장소 기준 경로 |
 
-목록에 적은 경로만 미러링합니다. 기존 경로 설정을 `mirror-file` 하나로 교체하세요. 폴더의 일부만 필요하면 원하는 하위 폴더와 파일만 적으세요. 전환 전에 대상 경로를 확인하세요.
+미러링할 경로를 적고, 제외할 경로 앞에는 `!`를 붙입니다. 예를 들어 `Game/`과 `!Game/Content/`를 한 줄씩 적으면 모든 커밋에서 해당 Content 폴더가 빠집니다. 줄 순서와 관계없이 제외 규칙이 우선하며, 제외한 경로만 변경한 커밋은 생략합니다.
 
-저장소 루트 기준으로 한 줄에 한 경로를 작성합니다. 빈 줄과 `#`으로 시작하는 줄은 무시합니다. 유효한 줄이 없으면 전송을 건너뛰며 파일이 없으면 작업이 실패합니다. 폴더는 하위 경로를 포함합니다. `*`는 한 경로 구간 안에서, `**`는 여러 폴더에 걸쳐 일치합니다. 예약 경로인 `.github/workflows/`와 `destination-repo/`는 항상 제외합니다. LFS를 사용하면 `.gitattributes`도 포함하세요.
+저장소 루트 기준으로 한 줄에 한 경로를 작성합니다. 빈 줄과 `#`으로 시작하는 줄은 무시합니다. 포함 경로 없이 제외 규칙만 있거나 목록이 비어 있으면 전송을 건너뜁니다. 파일이 없거나 경로 없이 `!`만 적으면 작업이 실패합니다. 폴더는 하위 경로를 포함합니다. `*`는 한 경로 구간 안에서, `**`는 여러 폴더에 걸쳐 일치합니다. 예약 경로인 `.github/workflows/`와 `destination-repo/`는 항상 제외합니다. LFS를 사용하면 `.gitattributes`도 포함하세요.
 
 `.github/mirror.list` 예시
 
 ```text
-Game/Source/
-Game/Config/
-Game/Game.uproject
+Game/
+!Game/Content/
+!Game/**/*.local
 Documents/Protos/
 .gitattributes
 .gitignore

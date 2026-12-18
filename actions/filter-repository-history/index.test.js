@@ -50,16 +50,52 @@ test('mirror-file selects only listed files, folders and matching paths', t => {
   }
 });
 
+test('exclusions win in any order and respect directory boundaries and glob rules', t => {
+  const {root, write} = fixture(t);
+  write('mirror.list', [
+    '  !Game/Content/  ', 'Game/', 'Game/Content/Keep/', '!Game/**/*.key',
+    '!Game/Config/local.ini', '  # !Game/Source/', '.gitignore'
+  ].join('\r\n'));
+  const allowed = new RegExp(pathFilter(root, 'mirror.list'));
+  for (const name of ['Game/ContentBackup/file', 'Game/Config/local.ini.bak', 'Game/Source/main.cpp', '.gitignore']) {
+    assert.ok(allowed.test(name), name);
+  }
+  for (const name of ['Game/Content/Keep/a', 'Game/Content/a', 'Game/a.key', 'Game/sub/a.key', 'Game/Config/local.ini']) {
+    assert.ok(!allowed.test(name), name);
+  }
+});
+
+test('remove excluded paths from mixed commits and prune commits that only change them', t => {
+  const {write, commit, filter, src} = fixture(t);
+  write('mirror.list', 'Game/\n!Game/Content/\n.gitignore\n');
+  write('Game/Source/a.cpp', 'one');
+  write('Game/Content/old.asset', 'old');
+  write('.gitignore', '*.tmp');
+  commit('mixed');
+  write('Game/Content/old.asset', 'changed');
+  commit('asset only');
+  src('rm', '-q', 'Game/Content/old.asset');
+  write('Game/Source/a.cpp', 'two');
+  commit('update');
+  const {run} = filter();
+  assert.equal(run('log', '--format=%s', 'main'), 'update\nmixed');
+  for (const ref of ['main', 'main^']) {
+    assert.equal(run('ls-tree', '-r', '--name-only', ref), '.gitignore\nGame/Source/a.cpp');
+  }
+});
+
 test('empty lists skip publishing and missing or invalid lists cannot select all files', t => {
   const {root, write, filter} = fixture(t);
-  for (const content of ['', '  # no active paths\r\n \r\n']) {
+  for (const content of ['', '  # no active paths\r\n \r\n', '!Game/Content/\n']) {
     write('mirror.list', content);
     assert.equal(filter().hasHistory, false);
   }
   assert.throws(() => pathFilter(root, 'missing'), /ENOENT/);
   assert.throws(() => pathFilter(root, ''), /mirror-file/);
-  write('mirror.list', '../outside');
-  assert.throws(() => pathFilter(root, 'mirror.list'), /Invalid mirror path/);
+  for (const invalid of ['../outside', 'Game/\n!', 'Game/\n!../outside']) {
+    write('mirror.list', invalid);
+    assert.throws(() => pathFilter(root, 'mirror.list'), /Invalid mirror path/);
+  }
 });
 
 test('preserve individual commits, metadata and deletions, pruning empty commits on every run', t => {

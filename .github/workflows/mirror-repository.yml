@@ -13,7 +13,7 @@ on:
         required: true
         type: string
       mirror-file:
-        description: Repository-relative file listing the only paths to mirror
+        description: Repository-relative file listing included paths and !-prefixed exclusions
         required: true
         type: string
     secrets:
