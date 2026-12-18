@@ -9,12 +9,16 @@ on:
         default: ubuntu-latest
         type: string
       destination-repository:
-        description: 'Owner and name of the destination repository'
+        description: Owner and name of the destination repository
         required: true
         type: string
+      include-file:
+        description: Source path to the list of paths to keep
+        required: false
+        type: string
       exclude-file:
-        description: 'Path to the rsync exclude file in the source repository'
-        required: true
+        description: Source path to the list of paths to omit
+        required: false
         type: string
     secrets:
       DESTINATION_REPO_TOKEN:
@@ -23,64 +27,101 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: mirror-history-${{ inputs.destination-repository }}
+  cancel-in-progress: false
+
 jobs:
   mirror:
     runs-on: ${{ inputs.runner }}
-
+    env:
+      GIT_TERMINAL_PROMPT: '0'
+      GCM_INTERACTIVE: Never
+      GIT_LFS_SKIP_SMUDGE: '1'
     steps:
-      - name: Checkout source repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-          lfs: true
-          persist-credentials: false
-
       - name: Verify destination access
         uses: Sunnymoon724/kozae-forge/actions/verify-repository@main
         with:
           token: ${{ secrets.DESTINATION_REPO_TOKEN }}
           repository: ${{ inputs.destination-repository }}
 
-      - name: Clone destination repository
-        uses: Sunnymoon724/kozae-forge/actions/clone-destination-repository@main
+      - name: Checkout current source main
+        uses: actions/checkout@v4
         with:
-          token: ${{ secrets.DESTINATION_REPO_TOKEN }}
-          repository: ${{ inputs.destination-repository }}
-          destination-directory: destination-repo
-          depth: '1'
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Configure Git LFS remote
-        uses: Sunnymoon724/kozae-forge/actions/configure-lfs-remote@main
+      - uses: actions/setup-python@v5
         with:
-          repository-directory: .
-          repository: ${{ inputs.destination-repository }}
+          python-version: '3.12'
 
-      - name: Copy allowed files
-        uses: Sunnymoon724/kozae-forge/actions/copy-folder@main
+      - name: Filter main history
+        id: history
+        uses: Sunnymoon724/kozae-forge/actions/filter-repository-history@main
         with:
-          source-folder: .
-          destination-folder: destination-repo
-          delete-extra: true
+          include-file: ${{ inputs.include-file }}
           exclude-file: ${{ inputs.exclude-file }}
 
-      - name: Commit changes
-        id: commit
-        uses: Sunnymoon724/kozae-forge/actions/commit-changes@main
-        with:
-          destination-directory: destination-repo
+      - name: Check destination ancestry
+        id: check
+        if: steps.history.outputs.has-history == 'true'
+        shell: node {0}
+        working-directory: ${{ steps.history.outputs.directory }}
+        env:
+          DESTINATION: ${{ inputs.destination-repository }}
+          TOKEN: ${{ secrets.DESTINATION_REPO_TOKEN }}
+        run: |
+          const {execFileSync} = require('node:child_process');
+          const {appendFileSync} = require('node:fs');
+          const {DESTINATION, TOKEN, GITHUB_REPOSITORY, GITHUB_OUTPUT} = process.env;
+          if (!/^[\w.-]+\/[\w.-]+$/.test(DESTINATION) || DESTINATION.toLowerCase() === GITHUB_REPOSITORY.toLowerCase()) {
+            throw new Error('Expected a different destination owner/repository');
+          }
+          const auth = Buffer.from('x-access-token:' + TOKEN).toString('base64');
+          const env = {...process.env, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader',
+            GIT_CONFIG_VALUE_0: 'Authorization: Basic ' + auth};
+          const git = (...args) => execFileSync('git', args, {env, encoding: 'utf8'}).trim();
+          const url = 'https://github.com/' + DESTINATION + '.git';
+          git('remote', 'add', 'origin', url);
+          git('config', 'remote.origin.lfspushurl', url + '/info/lfs');
+          const current = git('ls-remote', '--heads', 'origin', 'refs/heads/main').split(/\s/)[0];
+          const next = git('rev-parse', 'refs/heads/main');
+          if (current && current !== next) {
+            try { git('merge-base', '--is-ancestor', current, next); }
+            catch { throw new Error('Destination main has unrelated history. No data was pushed.'); }
+          }
+          appendFileSync(GITHUB_OUTPUT, 'changed=' + (current !== next) + '\n');
 
-      - name: Upload LFS objects
-        if: steps.commit.outputs.changed == 'true'
+      - name: Fetch LFS objects reachable from filtered history
+        if: steps.check.outputs.changed == 'true'
+        shell: node {0}
+        working-directory: ${{ steps.history.outputs.directory }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          const {execFileSync} = require('node:child_process');
+          const url = 'https://github.com/' + process.env.GITHUB_REPOSITORY + '.git';
+          const auth = Buffer.from('x-access-token:' + process.env.TOKEN).toString('base64');
+          const env = {...process.env, GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader',
+            GIT_CONFIG_VALUE_0: 'Authorization: Basic ' + auth, GIT_CONFIG_KEY_1: 'lfs.url', GIT_CONFIG_VALUE_1: url + '/info/lfs'};
+          execFileSync('git', ['remote', 'add', 'source', url]);
+          execFileSync('git', ['lfs', 'fetch', '--all', 'source', 'refs/heads/main'], {env, stdio: 'inherit'});
+
+      - name: Upload filtered LFS history
+        if: steps.check.outputs.changed == 'true'
         uses: Sunnymoon724/kozae-forge/actions/upload-git-lfs-objects@main
         with:
           token: ${{ secrets.DESTINATION_REPO_TOKEN }}
-          repository-directory: .
-          all: false
+          repository-directory: ${{ steps.history.outputs.directory }}
+          remote-name: origin
+          branch: main
+          all: 'true'
 
-      - name: Push changes
-        if: steps.commit.outputs.changed == 'true'
+      - name: Push filtered main without force
+        if: steps.check.outputs.changed == 'true'
         uses: Sunnymoon724/kozae-forge/actions/push-changes@main
         with:
           token: ${{ secrets.DESTINATION_REPO_TOKEN }}
-          destination-directory: destination-repo
+          destination-directory: ${{ steps.history.outputs.directory }}
           branch: main

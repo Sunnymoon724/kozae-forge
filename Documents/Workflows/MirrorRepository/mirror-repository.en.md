@@ -1,118 +1,78 @@
-# Repository mirroring
+# Mirror repository
 
-Synchronize the latest file state of the source repository's `main` branch to a destination repository while applying an exclusion list. The destination is intended to work like a public drive that shows the latest state, not as a copy of the source Git history.
+Publish selected paths from the source repository's full `main` history to the destination's `main`.
 
 ## 1. Process
 
-The workflow shallow-clones the destination repository, synchronizes the latest files and the LFS objects used by `main`, deletes destination-only files outside the exclusion list, and commits and pushes only when files changed.
+1. Verify destination access and read the latest source `main`. Runs targeting the same destination in this source repository are serialized.
+2. Filter a temporary bare clone. Preserve author and committer details, dates and messages. Drop empty commits and redundant merges. IDs can change and original commit signatures are removed.
+3. Skip an empty or unchanged result. If destination `main` exists, its tip must be an ancestor of the filtered result. Otherwise the workflow stops before uploading.
+4. Transfer LFS objects reachable from the filtered history, including older versions, then push only `main` without force. Each run processes the full history.
+
+**Migrating from 0.7.7 or earlier** — Historical files, deleted content, commit messages and author email addresses may become visible to the destination. Review the entire selected history before enabling the workflow. Existing snapshot commits such as `Update files` usually have unrelated history. For a safe migration, use a separate empty repository with no existing `main` branch. Changing path rules can also break ancestry. This workflow never resets the destination.
 
 ## 2. Usage
 
 ### Token registration
 
-Add a `DESTINATION_REPO_TOKEN` Actions secret to the source repository.
+In the source repository, open Settings → Secrets and variables → Actions and register `DESTINATION_REPO_TOKEN` with Contents read/write access to the destination only. The source uses the caller's read-only token.
 
-The token must have push access to the destination repository.
-
-```text
-Settings → Secrets and variables → Actions
-```
-
-Secret name:
-
-```text
-DESTINATION_REPO_TOKEN
-```
-
-Pass this Secret to the reusable Workflow from the calling repository:
-
-```yaml
-secrets:
-  DESTINATION_REPO_TOKEN: ${{ secrets.DESTINATION_REPO_TOKEN }}
-```
-
-### Exclusion list
-
-Create an exclusion list file in the source repository.
-
-```text
-Sources/mirror-exclude.list
-```
-
-Add one file or folder to exclude from the public copy per line.
-
-Format:
-
-```text
-path/to/excluded-directory/
-path/to/private-file.ext
-*.local
-```
-
-### Destination repository
-
-Set the destination repository in `OWNER/DESTINATION-REPOSITORY` format.
-
-Format:
-
-```text
-OWNER/DESTINATION-REPOSITORY
-```
-
-### Inputs
+### Input configuration
 
 | Input | Required | Default | Description |
 |---|---:|---|---|
-| `runner` | No | `ubuntu-latest` | Runner label used for the mirror job |
-| `destination-repository` | Yes | - | Destination repository in `OWNER/REPOSITORY` format |
-| `exclude-file` | Yes | - | Path to the exclusion list in the source repository |
+| `runner` | No | `ubuntu-latest` | Runner with Git, Git LFS, Node.js, Python setup support and access to PyPI |
+| `destination-repository` | Yes | - | Another GitHub repository in OWNER/NAME format |
+| `include-file` | No | All paths | File listing allowed paths |
+| `exclude-file` | No | Built-in exclusions | File listing additional excluded paths |
+
+Supply at least one list. An explicit include list must contain a rule. Use one repository-relative path per line. Blank lines and lines starting with `#` are ignored. Directories include descendants. `*` matches within one path component and `**` can span directories. Exclusions take precedence. The workflow always excludes `.github/workflows/` and `destination-repo/`. Include `.gitattributes` when using LFS.
+
+Example `.github/mirror-include.list`
+
+```text
+Game/
+Documents/Protos/
+.gitattributes
+.gitignore
+```
+
+Example `.github/mirror-exclude.list`
+
+```text
+Game/Private/
+Game/**/*.local
+```
 
 ### Workflow configuration
-
-Create `.github/workflows/mirror-repository.yml` in the source repository:
 
 ```yaml
 name: Mirror repository
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   mirror:
     uses: Sunnymoon724/kozae-forge/.github/workflows/mirror-repository.yml@main
     with:
-      runner: self-hosted
       destination-repository: OWNER/DESTINATION-REPOSITORY
-      exclude-file: Sources/mirror-exclude.list
+      include-file: .github/mirror-include.list
+      exclude-file: .github/mirror-exclude.list
     secrets:
       DESTINATION_REPO_TOKEN: ${{ secrets.DESTINATION_REPO_TOKEN }}
 ```
 
-The Workflow passes `DESTINATION_REPO_TOKEN` to the Actions that access the destination repository. `configure-lfs-remote` only configures the remote URL; `upload-git-lfs-objects` and `push-changes` receive the token through their `token` input. The destination's Git history is not cloned, and only LFS objects used by `main` are uploaded.
-
-For self-hosted Runner reliability, Git LFS uploads run up to five transfers at a time and retry each object up to three times by default.
-GitHub authentication is scoped to `github.com`; the presigned S3 upload URLs do not receive the GitHub authorization header.
-
-```yaml
-- uses: Sunnymoon724/kozae-forge/actions/configure-lfs-remote@main
-  with:
-    repository-directory: .
-    repository: OWNER/REPOSITORY
-
-- uses: Sunnymoon724/kozae-forge/actions/push-changes@main
-  with:
-    token: ${{ secrets.DESTINATION_REPO_TOKEN }}
-    destination-directory: destination-repo
-    branch: main
-```
+For merges performed with `GITHUB_TOKEN`, also trigger the caller after the merge workflow finishes using `workflow_run` or call the mirror as a dependent job. A push trigger alone can miss those merges.
 
 ## 3. Actions used
 
 - `verify-repository`
-- `configure-lfs-remote`
+- `filter-repository-history`
 - `upload-git-lfs-objects`
-- `copy-folder`
-- `commit-changes`
 - `push-changes`

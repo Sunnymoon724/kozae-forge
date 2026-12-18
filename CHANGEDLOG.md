@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.8
+
+- Mirror filtered main history with original commit metadata and historical LFS objects. Skip empty commits and reject divergent destinations. Existing snapshot destinations may need migration.
+
 ## 0.7.7
 
 - Archive Notion page blocks sequentially and retry temporary HTTP 409 conflicts when clearing a page.

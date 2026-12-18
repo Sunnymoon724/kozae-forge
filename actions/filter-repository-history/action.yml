@@ -1,0 +1,19 @@
+name: Filter repository history
+description: Build a temporary bare main branch containing only the selected paths and their history
+inputs:
+  include-file:
+    description: Repository-relative list of paths to keep
+    required: false
+    default: ''
+  exclude-file:
+    description: Repository-relative list of paths to omit
+    required: false
+    default: ''
+outputs:
+  directory:
+    description: Absolute path of the filtered bare repository
+  has-history:
+    description: Whether any commits remain on main
+runs:
+  using: node24
+  main: index.js

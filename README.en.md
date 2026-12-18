@@ -16,7 +16,7 @@ Reusable GitHub Actions and Workflows for KoZae projects.
     - [Refine documents](Documents/Workflows/RefineDocuments/refine-documents.en.md)
     - [Publish Notion page](Documents/Workflows/PublishNotionPage/publish-notion-page.en.md)
   - Repository and issue automation
-    - [Repository mirroring](Documents/Workflows/MirrorRepository/mirror-repository.en.md)
+    - [Repository mirroring with filtered commit history](Documents/Workflows/MirrorRepository/mirror-repository.en.md)
     - [Merge branches](Documents/Workflows/MergeBranches/merge-branches.en.md)
     - [Merge branches and create a pull request on conflict](Documents/Workflows/CreateAndMergePullRequest/create-and-merge-pull-request.en.md) (composes focused merge, PR, and notification Actions)
     - [Issue mirroring](Documents/Workflows/MirrorIssues/mirror-issues.en.md)
@@ -40,6 +40,7 @@ Reusable GitHub Actions and Workflows for KoZae projects.
     - [Calculate date range](Documents/Actions/CalculateDateRange/calculate-date-range.en.md)
     - [Resolve commit log dates](Documents/Actions/ResolveCommitLogDates/resolve-commit-log-dates.en.md)
     - [Collect dated commits](Documents/Actions/CollectDatedCommits/collect-dated-commits.en.md)
+    - [Filter repository history](Documents/Actions/FilterRepositoryHistory/filter-repository-history.en.md)
     - [Clone destination repository](Documents/Actions/CloneDestinationRepository/clone-destination-repository.en.md)
     - [Configure Git LFS remote](Documents/Actions/ConfigureLfsRemote/configure-lfs-remote.en.md)
     - [Collect Git diff](Documents/Actions/CollectGitDiff/collect-git-diff.en.md)
@@ -47,7 +48,7 @@ Reusable GitHub Actions and Workflows for KoZae projects.
     - [Collect commits by SHA](Documents/Actions/CollectCommitsBySha/collect-commits-by-sha.en.md)
     - [Commit changes](Documents/Actions/CommitChanges/commit-changes.en.md)
     - [Push changes](Documents/Actions/PushChanges/push-changes.en.md)
-    - [Upload Git LFS objects](Documents/Actions/UploadGitLfsObjects/upload-git-lfs-objects.en.md)
+    - [Upload Git LFS objects including historical versions](Documents/Actions/UploadGitLfsObjects/upload-git-lfs-objects.en.md)
     - [Verify repository access](Documents/Actions/VerifyRepository/verify-repository.en.md)
   - Document mapping
     - [Collect document sources](Documents/Actions/CollectDocumentSources/collect-document-sources.en.md)
