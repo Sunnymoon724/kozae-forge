@@ -4,7 +4,7 @@ const {execFileSync} = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const {filterHistory, pathFilter} = require('./index');
+const {filterHistory} = require('./index');
 
 function fixture(t) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-history-test-'));
@@ -31,7 +31,7 @@ function fixture(t) {
     src('commit', '--allow-empty', '-qm', message);
   }
   function filter(file = 'mirror.list') {
-    const result = filterHistory(root, temp, file, process.env.FORGE_FILTER_REPO);
+    const result = filterHistory(root, temp, file);
     return {...result, run: (...args) => git(result.directory, ...args)};
   }
   write('mirror.list', '# selected paths\nGame/\n자료/\n');
@@ -39,30 +39,30 @@ function fixture(t) {
 }
 
 test('mirror-file selects only listed files, folders and matching paths', t => {
-  const {root, write} = fixture(t);
+  const {src, write, commit, filter} = fixture(t);
   write('paths', '# rules\r\nGame/Source/\r\nGame/Game.uproject\r\nDocs/**/*.md\r\n.github/\r\n');
-  const allowed = new RegExp(pathFilter(root, 'paths'));
-  for (const name of ['Game/Source/a.cpp', 'Game/Game.uproject', 'Docs/a.md', 'Docs/sub/a.md']) {
-    assert.ok(allowed.test(name), name);
-  }
-  for (const name of ['Game/SourceOther/file', 'Game/Content/file', 'Game/GameXuproject', 'Docs/a.txt', '.github/workflows/ci.yml']) {
-    assert.ok(!allowed.test(name), name);
-  }
+  const kept = ['Game/Source/a.cpp', 'Game/Game.uproject', 'Docs/a.md', 'Docs/sub/a.md'];
+  const omitted = ['Game/SourceOther/file', 'Game/Content/file', 'Game/GameXuproject', 'Docs/a.txt', '.github/workflows/ci.yml'];
+  for (const name of [...kept, ...omitted]) write(name, 'data');
+  commit('select paths');
+  const {run} = filter('paths');
+  assert.deepEqual(run('ls-tree', '-r', '--name-only', 'main').split('\n'), kept.sort());
+  assert.equal(src('status', '--porcelain'), '');
 });
 
 test('exclusions win in any order and respect directory boundaries and glob rules', t => {
-  const {root, write} = fixture(t);
+  const {src, write, commit, filter} = fixture(t);
   write('mirror.list', [
     '  !Game/Content/  ', 'Game/', 'Game/Content/Keep/', '!Game/**/*.key',
     '!Game/Config/local.ini', '  # !Game/Source/', '.gitignore'
   ].join('\r\n'));
-  const allowed = new RegExp(pathFilter(root, 'mirror.list'));
-  for (const name of ['Game/ContentBackup/file', 'Game/Config/local.ini.bak', 'Game/Source/main.cpp', '.gitignore']) {
-    assert.ok(allowed.test(name), name);
-  }
-  for (const name of ['Game/Content/Keep/a', 'Game/Content/a', 'Game/a.key', 'Game/sub/a.key', 'Game/Config/local.ini']) {
-    assert.ok(!allowed.test(name), name);
-  }
+  const kept = ['Game/ContentBackup/file', 'Game/Config/local.ini.bak', 'Game/Source/main.cpp', '.gitignore'];
+  const omitted = ['Game/Content/Keep/a', 'Game/Content/a', 'Game/a.key', 'Game/sub/a.key', 'Game/Config/local.ini'];
+  for (const name of [...kept, ...omitted]) write(name, 'data');
+  commit('exclude paths');
+  const {run} = filter();
+  assert.deepEqual(run('ls-tree', '-r', '--name-only', 'main').split('\n'), kept.sort());
+  assert.equal(src('status', '--porcelain'), '');
 });
 
 test('remove excluded paths from mixed commits and prune commits that only change them', t => {
@@ -85,17 +85,34 @@ test('remove excluded paths from mixed commits and prune commits that only chang
 });
 
 test('empty lists skip publishing and missing or invalid lists cannot select all files', t => {
-  const {root, write, filter} = fixture(t);
+  const {write, filter} = fixture(t);
   for (const content of ['', '  # no active paths\r\n \r\n', '!Game/Content/\n']) {
     write('mirror.list', content);
     assert.equal(filter().hasHistory, false);
   }
-  assert.throws(() => pathFilter(root, 'missing'), /ENOENT/);
-  assert.throws(() => pathFilter(root, ''), /mirror-file/);
+  assert.throws(() => filter('missing'), /ENOENT/);
+  assert.throws(() => filter(''), /mirror-file/);
   for (const invalid of ['../outside', 'Game/\n!', 'Game/\n!../outside']) {
     write('mirror.list', invalid);
-    assert.throws(() => pathFilter(root, 'mirror.list'), /Invalid mirror path/);
+    assert.throws(() => filter('mirror.list'), /Invalid mirror path/);
   }
+});
+
+test('renames crossing a rule boundary become additions and deletions, including binary files', t => {
+  const {write, commit, filter, src} = fixture(t);
+  write('mirror.list', 'Game/\n!Game/Content/\n');
+  write('Game/Content/asset.bin', Buffer.from([0, 255, 42]));
+  commit('excluded asset');
+  src('mv', 'Game/Content/asset.bin', 'Game/new name.bin');
+  commit('move in');
+  const blob = src('rev-parse', 'HEAD:Game/new name.bin');
+  src('mv', 'Game/new name.bin', 'Game/Content/asset.bin');
+  commit('move out');
+  const {run} = filter();
+  assert.equal(run('log', '--format=%s', 'main'), 'move out\nmove in');
+  assert.equal(run('rev-parse', 'main^:Game/new name.bin'), blob);
+  assert.equal(run('ls-tree', '-r', '--name-only', 'main'), '');
+  assert.equal(run('remote'), '');
 });
 
 test('preserve individual commits, metadata and deletions, pruning empty commits on every run', t => {

@@ -5,7 +5,7 @@ Publish selected paths from the source repository's full `main` history to the d
 ## 1. Process
 
 1. Read the latest source `main`. Runs targeting the same destination in this source repository are serialized.
-2. Filter a temporary bare clone. Preserve author and committer details, dates and messages. Drop empty commits and redundant merges. IDs can change and original commit signatures are removed.
+2. Use Node.js 24 to pass path rules to Git. Export the filtered history into a temporary bare repository with Git fast-export and fast-import. Preserve author and committer details, dates and messages. Drop empty commits and redundant merges. IDs can change and original commit signatures are removed.
 3. Skip an empty selection. Otherwise verify destination access and skip an unchanged result. If destination `main` exists, its tip must be an ancestor of the filtered result. Otherwise the workflow stops before uploading.
 4. Transfer LFS objects reachable from the filtered history, including older versions, then push only `main` without force. Each run processes the full history.
 
@@ -21,7 +21,7 @@ In the source repository, open Settings → Secrets and variables → Actions an
 
 | Input | Required | Default | Description |
 |---|---:|---|---|
-| `runner` | No | `ubuntu-latest` | Runner with Git, Git LFS, Node.js, Python setup support and access to PyPI |
+| `runner` | No | `ubuntu-latest` | Runner with Git and Git LFS. The workflow sets up Node.js 24. |
 | `destination-repository` | Yes | - | Another GitHub repository in OWNER/NAME format |
 | `mirror-file` | Yes | - | Repository-relative file containing paths to include and `!` rules to exclude |
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.11
+
+- Run repository mirroring with Node.js 24 and native Git history filtering. Remove the Python setup step and package installation.
+
 ## 0.7.10
 
 - Support `!` exclusions in `mirror-file` across all mirrored commits. Exclusions override inclusions in any order. Lists with only exclusions skip publishing.

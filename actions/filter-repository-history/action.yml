@@ -1,5 +1,5 @@
 name: Filter repository history
-description: Build a temporary bare main branch containing only the selected paths and their history
+description: Filter main history using Node.js and Git fast-export and fast-import
 inputs:
   mirror-file:
     description: Repository-relative file listing included paths and !-prefixed exclusions

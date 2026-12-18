@@ -13,59 +13,76 @@ function readList(root, file) {
     .filter(line => line && !line.startsWith('#'));
 }
 
-function pattern(value) {
-  const name = value.replaceAll('\\', '/').replace(/^\.?\//, '').replace(/\/$/, '');
-  if (!name || name.split('/').some(part => !part || part === '.' || part === '..')) {
-    throw new Error('Invalid mirror path: ' + value);
+function pathspecs(root, mirrorFile) {
+  const paths = [];
+  let hasInclude = false;
+  function add(value, exclude) {
+    const name = value.replaceAll('\\', '/').replace(/^\.?\//, '').replace(/\/$/, '');
+    if (!name || name.split('/').some(part => !part || part === '.' || part === '..')) {
+      throw new Error('Invalid mirror path: ' + value);
+    }
+    const prefix = exclude ? ':(top,exclude,' : ':(top,';
+    if (!name.includes('*')) {
+      paths.push(prefix + 'literal)' + name);
+      return;
+    }
+    // Only * and ** are wildcards. A matched directory includes its descendants.
+    const glob = prefix + 'glob)' + name.replaceAll('?', '\\?').replaceAll('[', '\\[');
+    paths.push(glob);
+    if (!name.endsWith('**')) paths.push(glob + '/**');
   }
-  // Match from the repository root, including descendants but not sibling prefixes.
-  return name.replace(/\*\*\/|\*\*|\*|[.+?^${()|[\]\\]/g, part => {
-    if (part === '**/') return '(?:.*/)?';
-    if (part === '**') return '.*';
-    if (part === '*') return '[^/]*';
-    return '\\' + part;
-  });
-}
 
-function pathFilter(root, mirrorFile) {
-  const included = [];
-  const excluded = ['.github/workflows', 'destination-repo'];
   for (const rule of readList(root, mirrorFile)) {
-    if (rule.startsWith('!')) excluded.push(rule.slice(1).trim());
-    else included.push(rule);
+    const exclude = rule.startsWith('!');
+    add(exclude ? rule.slice(1).trim() : rule, exclude);
+    if (!exclude) hasInclude = true;
   }
-
-  // Exclusions take precedence over every inclusion, regardless of line order.
-  const match = list => '(?:' + list.map(pattern).join('|') + ')(?:/|$)';
-  const blocked = match(excluded);
-  if (!included.length) return null;
-  return '^(?!' + blocked + ')' + match(included);
+  // Git would otherwise treat an exclusion-only pathspec as "include everything else".
+  if (!hasInclude) return [];
+  add('.github/workflows', true);
+  add('destination-repo', true);
+  return paths;
 }
 
-function filterHistory(root, temp, mirrorFile, tool) {
-  const regex = pathFilter(root, mirrorFile);
-  if (!regex) {
+function filterHistory(root, temp, mirrorFile) {
+  const paths = pathspecs(root, mirrorFile);
+  if (!paths.length) {
     console.log('No paths selected in mirror-file. Skipping mirror.');
     return {directory: '', hasHistory: false};
   }
   const work = fs.mkdtempSync(path.join(temp, 'forge-mirror-'));
   const directory = path.join(work, 'mirror.git');
-  const run = (exe, args, cwd = work) => execFileSync(exe, args, {cwd, stdio: 'inherit'});
-  if (!tool) {
-    const target = path.join(work, 'tools');
-    run('python', ['-I', '-m', 'pip', 'install', '--disable-pip-version-check', '--only-binary=:all:',
-      '--target', target, 'git-filter-repo==2.47.0']);
-    tool = path.join(target, 'git_filter_repo.py');
+  const git = (cwd, ...args) => execFileSync('git', args, {cwd, encoding: 'utf8'}).trim();
+  if (git(root, 'rev-parse', '--is-shallow-repository') === 'true') {
+    throw new Error('Mirroring requires a full checkout of main (fetch-depth: 0)');
   }
-  // Share immutable Git objects locally. Only the temporary clone's refs are rewritten.
-  run('git', ['clone', '--bare', '--shared', '--no-tags', '--single-branch', '--branch', 'main', root, directory]);
-  run('git', ['remote', 'remove', 'origin'], directory);
-  run('python', ['-I', tool, '--force', '--no-gc', '--path-regex', regex,
-    '--prune-empty', 'always', '--prune-degenerate', 'always',
-    '--preserve-commit-hashes', '--preserve-commit-encoding'], directory);
-  const refs = execFileSync('git', ['for-each-ref', '--format=%(refname)', 'refs/heads/main'],
-    {cwd: directory, encoding: 'utf8'});
-  return {directory, hasHistory: refs.trim() === 'refs/heads/main'};
+
+  // The new repository starts with no refs. Reuse blobs by ID without checking out assets.
+  const objects = git(root, 'rev-parse', '--path-format=absolute', '--git-path', 'objects');
+  const format = git(root, 'rev-parse', '--show-object-format');
+  git(work, 'init', '--quiet', '--bare', '--initial-branch=main', '--object-format=' + format, directory);
+  fs.writeFileSync(path.join(directory, 'objects', 'info', 'alternates'), objects + '\n');
+
+  // Keep binary commit messages intact and avoid buffering the entire export in memory.
+  const stream = path.join(work, 'history.fi');
+  function transfer(args, mode) {
+    const fd = fs.openSync(stream, mode);
+    const stdio = mode === 'r' ? [fd, 'ignore', 'inherit'] : ['ignore', fd, 'inherit'];
+    try {
+      execFileSync('git', args, {cwd: mode === 'r' ? directory : root, stdio});
+    } finally {
+      fs.closeSync(fd);
+    }
+  }
+  try {
+    transfer(['fast-export', '--no-data', '--no-renames', '--reencode=no',
+      '--simplify-merges', '--use-done-feature', 'refs/heads/main', '--', ...paths], 'wx');
+    transfer(['fast-import', '--quiet'], 'r');
+  } finally {
+    fs.rmSync(stream, {force: true});
+  }
+  const ref = git(directory, 'for-each-ref', '--format=%(refname)', 'refs/heads/main');
+  return {directory, hasHistory: ref === 'refs/heads/main'};
 }
 
 if (require.main === module) {
@@ -75,4 +92,4 @@ if (require.main === module) {
   fs.appendFileSync(env.GITHUB_OUTPUT, 'directory=' + directory + '\nhas-history=' + hasHistory + '\n');
 }
 
-module.exports = {filterHistory, pathFilter};
+module.exports = {filterHistory};

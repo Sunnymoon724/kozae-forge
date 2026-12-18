@@ -16,7 +16,7 @@ Reusable GitHub Actions and Workflows for KoZae projects.
     - [Refine documents](Documents/Workflows/RefineDocuments/refine-documents.en.md)
     - [Publish Notion page](Documents/Workflows/PublishNotionPage/publish-notion-page.en.md)
   - Repository and issue automation
-    - [Mirror history using `mirror-file` with `!` exclusions](Documents/Workflows/MirrorRepository/mirror-repository.en.md)
+    - [Mirror history using `mirror-file` with `!` exclusions (Node.js 24 and Git)](Documents/Workflows/MirrorRepository/mirror-repository.en.md)
     - [Merge branches](Documents/Workflows/MergeBranches/merge-branches.en.md)
     - [Merge branches and create a pull request on conflict](Documents/Workflows/CreateAndMergePullRequest/create-and-merge-pull-request.en.md) (composes focused merge, PR, and notification Actions)
     - [Issue mirroring](Documents/Workflows/MirrorIssues/mirror-issues.en.md)
@@ -40,7 +40,7 @@ Reusable GitHub Actions and Workflows for KoZae projects.
     - [Calculate date range](Documents/Actions/CalculateDateRange/calculate-date-range.en.md)
     - [Resolve commit log dates](Documents/Actions/ResolveCommitLogDates/resolve-commit-log-dates.en.md)
     - [Collect dated commits](Documents/Actions/CollectDatedCommits/collect-dated-commits.en.md)
-    - [Filter repository history by included and excluded paths](Documents/Actions/FilterRepositoryHistory/filter-repository-history.en.md)
+    - [Filter repository history with Git fast-export and fast-import](Documents/Actions/FilterRepositoryHistory/filter-repository-history.en.md)
     - [Clone destination repository](Documents/Actions/CloneDestinationRepository/clone-destination-repository.en.md)
     - [Configure Git LFS remote](Documents/Actions/ConfigureLfsRemote/configure-lfs-remote.en.md)
     - [Collect Git diff](Documents/Actions/CollectGitDiff/collect-git-diff.en.md)

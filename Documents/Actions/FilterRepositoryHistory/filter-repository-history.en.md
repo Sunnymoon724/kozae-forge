@@ -1,6 +1,6 @@
 # filter-repository-history
 
-Build a filtered copy of the full local `main` history under `RUNNER_TEMP`. The bare repository shares Git objects with the checkout and is valid only while that checkout exists. Filtering uses Git and Python 3.12 with pip to install git-filter-repo 2.47.0 in the temporary directory. No remote is configured in the result.
+Build a filtered copy of the full local `main` history under `RUNNER_TEMP`. The bare repository shares Git objects with the checkout and is valid only while that checkout exists. The Node.js 24 action uses Git fast-export and fast-import with Git pathspecs. It requires a full checkout and reuses file objects by ID. No remote is configured in the result.
 
 ## Inputs
 
@@ -25,9 +25,6 @@ For example, add `Game/` and `!Game/Content/` on separate lines. Exclusions take
     ref: main
     fetch-depth: 0
     persist-credentials: false
-- uses: actions/setup-python@v5
-  with:
-    python-version: '3.12'
 - uses: Sunnymoon724/kozae-forge/actions/filter-repository-history@main
   id: history
   with:

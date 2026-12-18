@@ -1,6 +1,6 @@
 # filter-repository-history
 
-로컬 `main`의 전체 이력에서 지정한 경로만 남긴 임시 저장소를 `RUNNER_TEMP`에 만듭니다. 작업 트리가 없는 이 저장소는 원본 체크아웃과 Git 객체를 공유하므로 같은 작업 안에서 사용합니다. Git과 Python 3.12가 필요하며 pip로 임시 디렉터리에 git-filter-repo 2.47.0을 설치합니다. 결과에는 원격 저장소가 설정되어 있지 않습니다.
+로컬 `main`의 전체 이력에서 지정한 경로만 남긴 임시 저장소를 `RUNNER_TEMP`에 만듭니다. 작업 트리가 없는 이 저장소는 원본 체크아웃과 Git 객체를 공유하므로 같은 작업 안에서 사용합니다. Node.js 24 액션이 Git의 fast-export와 fast-import로 지정한 경로를 필터링합니다. 전체 이력을 체크아웃해야 하며 파일 객체는 ID로 재사용합니다. 결과에는 원격 저장소가 설정되어 있지 않습니다.
 
 ## 입력값
 
@@ -25,9 +25,6 @@
     ref: main
     fetch-depth: 0
     persist-credentials: false
-- uses: actions/setup-python@v5
-  with:
-    python-version: '3.12'
 - uses: Sunnymoon724/kozae-forge/actions/filter-repository-history@main
   id: history
   with:
